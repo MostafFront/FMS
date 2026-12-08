@@ -1,42 +1,54 @@
-import React, { useEffect, useState } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, useMapEvents,useMap } from 'react-leaflet';
-import ViewListBar from '../ViewListBar/ViewListBar'
+import React, { useEffect, useRef, useState } from 'react';
+import { MapContainer, TileLayer, Marker, Popup, useMapEvents, useMap } from 'react-leaflet';
+import L from 'leaflet';
+import ViewListBar from '../ViewListBar/ViewListBar';
 import SideBar from '../SideBar/SideBar';
 
-
 const ZoomToLocationButton = () => {
-    const map = useMap(); // Access the map instance
+    const map = useMap();
+    const buttonRef = useRef(null);
     const [error, setError] = useState(null);
 
+    // Stop a tap on the button from also counting as a tap on the map
+    useEffect(() => {
+        L.DomEvent.disableClickPropagation(buttonRef.current);
+    }, []);
+
     const handleFindMyLocation = () => {
-        if (navigator.geolocation) {
-            navigator.geolocation.getCurrentPosition(
-                (position) => {
-                    const { latitude, longitude } = position.coords;
-                    map.setView([latitude, longitude], 13); // Zoom level 13
-                },
-                (err) => {
-                    setError(err.message);
-                }
-            );
-        } else {
+        if (!navigator.geolocation) {
             setError('Geolocation is not supported by this browser.');
+            return;
         }
+        navigator.geolocation.getCurrentPosition(
+            ({ coords }) => {
+                setError(null);
+                map.setView([coords.latitude, coords.longitude], 13);
+            },
+            (err) => setError(err.message)
+        );
     };
 
     return (
         <div>
             <button
+                ref={buttonRef}
+                type="button"
+                aria-label="Find my location"
                 style={{ zIndex: 10000 }}
                 onClick={handleFindMyLocation}
-                className='absolute top-[50%] right-0 bg-[#FF7F5C] px-5 py-2 cursor-pointer rounded-s-xl'
+                className="absolute top-1/2 right-0 cursor-pointer rounded-s-xl bg-[#FF7F5C] px-4 py-3 shadow-lg hover:bg-[#f56b44] sm:px-5"
             >
-                <i className="fa-solid fa-location-dot text-[#FFFFFF] text-2xl"></i>
+                <i className="fa-solid fa-location-dot text-white text-xl sm:text-2xl"></i>
             </button>
-            {error && <p style={{ color: 'red', position: 'absolute', top: '10px', right: '10px' }}>{error}</p>}
+            {error && (
+                <p style={{ zIndex: 10000 }} className="absolute top-3 right-3 max-w-[70%] rounded-lg bg-white px-3 py-2 text-sm text-red-600 shadow">
+                    {error}
+                </p>
+            )}
         </div>
     );
 };
+
 const ClickableMap = ({ addLocation }) => {
     useMapEvents({
         click(e) {
@@ -48,10 +60,8 @@ const ClickableMap = ({ addLocation }) => {
 
 export { ZoomToLocationButton, ClickableMap };
 
-
 export default function Mapview() {
-
-  const [position, setPosition] = useState([51.505, -0.09]);
+    const [position, setPosition] = useState([51.505, -0.09]);
     const [error, setError] = useState(null);
     const [locations, setLocations] = useState([]);
     const [currentNote, setCurrentNote] = useState('');
@@ -59,54 +69,38 @@ export default function Mapview() {
     const [showInputSection, setShowInputSection] = useState(false);
 
     useEffect(() => {
-        const getLocation = () => {
-            if (navigator.geolocation) {
-                navigator.geolocation.getCurrentPosition(
-                    (position) => {
-                        const { latitude, longitude } = position.coords;
-                        setPosition([latitude, longitude]);
-                    },
-                    (error) => {
-                        setError(error.message);
-                    }
-                );
-            } else {
-                setError('Geolocation is not supported by this browser.');
-            }
-        };
-
-        getLocation();
+        if (!navigator.geolocation) {
+            setError('Geolocation is not supported by this browser.');
+            return;
+        }
+        navigator.geolocation.getCurrentPosition(
+            ({ coords }) => setPosition([coords.latitude, coords.longitude]),
+            (err) => setError(err.message)
+        );
     }, []);
+
+    const resetForm = () => {
+        setCurrentNote('');
+        setShowInputSection(false);
+        setEditingIndex(null);
+    };
 
     const addLocation = (latlng) => {
         setCurrentNote('');
         setShowInputSection(true);
         setPosition([latlng.lat, latlng.lng]);
-        setEditingIndex(null); // Reset editing index when adding a new location
-    };
-
-    const handleNoteChange = (e) => {
-        setCurrentNote(e.target.value);
+        setEditingIndex(null);
     };
 
     const handleSave = () => {
         if (currentNote.trim()) {
             if (editingIndex !== null) {
-                // Update existing location
-                const updatedLocations = locations.map((loc, index) =>
-                    index === editingIndex ? { ...loc, note: currentNote } : loc
-                );
-                setLocations(updatedLocations);
+                setLocations(locations.map((loc, i) => (i === editingIndex ? { ...loc, note: currentNote } : loc)));
             } else {
-                // Add new location
-                const newLocation = { position, note: currentNote };
-                setLocations((prev) => [...prev, newLocation]);
+                setLocations((prev) => [...prev, { position, note: currentNote }]);
             }
         }
-        // Reset fields after trying to save
-        setCurrentNote('');
-        setShowInputSection(false);
-        setEditingIndex(null); // Reset editing index
+        resetForm();
     };
 
     const handleEdit = (index) => {
@@ -117,80 +111,58 @@ export default function Mapview() {
     };
 
     const handleDelete = (index) => {
-        const updatedLocations = locations.filter((_, i) => i !== index);
-        setLocations(updatedLocations);
-        // Reset fields after deleting
-        setShowInputSection(false);
-        setCurrentNote('');
-        setEditingIndex(null);
+        setLocations(locations.filter((_, i) => i !== index));
+        resetForm();
     };
 
-    const handleCancel = () => {
-        setCurrentNote('');
-        setShowInputSection(false);
-    };
-    
-  return (
-    <>
-      <SideBar/>
-      <div className='absolute top-0 right-0 h-full w-[95%]'>
-        <ViewListBar/>
-        <div className='h-[90%] -z-10 mt-[5%]'>
-        {error && <p>{error}</p>}
-            <MapContainer center={position} zoom={13} style={{ height: '100%', width: '100%', zIndex: 1 }}>
-                <TileLayer
-                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                />
-                {/* <Marker position={position}>
-                    <Popup>Your Location</Popup>
-                </Marker> */}
-                {locations.map((loc, index) => (
-                    <Marker key={index} position={loc.position}>
-                        <Popup>
-                            <div >
-                                <p>{loc.note}</p>
-                                <button style={{ padding: '5px 10px', backgroundColor: '#FF7F5C', color: '#fff', border: 'none', borderRadius: '5px' , marginRight:'5px' }} onClick={() => handleEdit(index)}>Edit</button>
-                                <button style={{ padding: '5px 10px', backgroundColor: '#c3c3c2', color: '#3D5161', border: 'none', borderRadius: '5px' }} onClick={() => handleDelete(index)}>Delete</button>
+    return (
+        <>
+            <SideBar />
+            <div className="absolute inset-y-0 right-0 left-0 flex flex-col bg-[#F9F5F3] md:left-16 lg:left-20">
+                <ViewListBar />
+                <div className="relative mt-20 min-h-0 flex-1">
+                    {error && <p className="px-3 py-1 text-sm text-red-600">{error}</p>}
+                    <MapContainer center={position} zoom={13} style={{ height: '100%', width: '100%', zIndex: 1 }}>
+                        <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                        {locations.map((loc, index) => (
+                            <Marker key={index} position={loc.position}>
+                                <Popup>
+                                    <p className="break-words text-[#2C3E50]">{loc.note}</p>
+                                    <div className="flex gap-2">
+                                        <button className="rounded-md bg-[#FF7F5C] px-3 py-1.5 text-white" onClick={() => handleEdit(index)}>Edit</button>
+                                        <button className="rounded-md bg-[#F4DBD4] px-3 py-1.5 text-[#2C3E50]" onClick={() => handleDelete(index)}>Delete</button>
+                                    </div>
+                                </Popup>
+                            </Marker>
+                        ))}
+                        <ZoomToLocationButton />
+                        <ClickableMap addLocation={addLocation} />
+                    </MapContainer>
+
+                    {showInputSection && (
+                        <div className="absolute left-1/2 top-1/2 z-[2] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-2xl border-t-4 border-[#FF7F5C] bg-white p-5 shadow-2xl">
+                            <h2 className="mb-3 text-lg font-semibold text-[#2C3E50]">
+                                {editingIndex !== null ? 'Edit Location' : 'Add New Location'}
+                            </h2>
+                            <input
+                                type="text"
+                                value={currentNote}
+                                onChange={(e) => setCurrentNote(e.target.value)}
+                                placeholder="Enter your note"
+                                className="mb-4 w-full rounded-xl border border-[#F4DBD4] bg-[#FFF8F5] px-4 py-3 text-base focus:border-[#FF7F5C] focus:outline-none focus:ring-4 focus:ring-[#FF7F5C]/40"
+                            />
+                            <div className="flex justify-between gap-3">
+                                <button onClick={resetForm} className="flex-1 rounded-xl bg-[#F4DBD4] py-2.5 text-sm font-medium text-[#2C3E50]">
+                                    Cancel
+                                </button>
+                                <button onClick={handleSave} className="flex-1 rounded-xl bg-[#FF7F5C] py-2.5 text-sm font-medium text-white hover:bg-[#f56b44]">
+                                    {editingIndex !== null ? 'Update' : 'Save'}
+                                </button>
                             </div>
-                        </Popup>
-                    </Marker>
-                ))}
-                <ZoomToLocationButton />
-                <ClickableMap addLocation={addLocation} />
-            </MapContainer>
-            {showInputSection && (
-                <div style={{
-                    position: 'absolute',
-                    top: '50%',
-                    left: '50%',
-                    transform: 'translate(-50%, -50%)',
-                    width: '300px',
-                    padding: '20px',
-                    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-                    borderRadius: '8px',
-                    boxShadow: '0 4px 10px rgba(0, 0, 0, 0.2)',
-                    zIndex: 2,
-                }}>
-                    <h2>{editingIndex !== null ? 'Edit Location' : 'Add New Location'}</h2>
-                    <input
-                        type="text"
-                        value={currentNote}
-                        onChange={handleNoteChange}
-                        placeholder="Enter your note"
-                        style={{ width: '100%', marginBottom: '10px', padding: '8px' }}
-                    />
-                    <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
-                        <button onClick={handleCancel} style={{ padding: '10px 15px', backgroundColor: '#ccc', color: '#000', border: 'none', borderRadius: '5px' }}>
-                            Cancel
-                        </button>
-                        <button onClick={handleSave} style={{ padding: '10px 15px', backgroundColor: '#FF7F5C', color: '#fff', border: 'none', borderRadius: '5px' }}>
-                            {editingIndex !== null ? 'Update' : 'Save'}
-                        </button>
-                    </div>
+                        </div>
+                    )}
                 </div>
-            )}
-        </div>
-    </div>
-    </>
-  )
+            </div>
+        </>
+    );
 }

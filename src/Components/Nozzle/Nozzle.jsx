@@ -3,114 +3,204 @@ import NavBar from '../NavBar/NavBar';
 import SideBar from '../SideBar/SideBar';
 import { Link, useNavigate } from 'react-router-dom';
 
+// Custom dropdown, kept in this file
+function Dropdown({ label, icon, value, onChange, options }) {
+    const [open, setOpen] = useState(false);
+    const selected = options.find(([v]) => v === value) || options[0];
+
+    return (
+        <div className="relative w-full sm:w-56" onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
+            <span className="mb-1 block text-xs font-medium text-[#3D5161]">{label}</span>
+            <button
+                type="button"
+                onClick={() => setOpen(!open)}
+                aria-expanded={open}
+                aria-label={`${label}: ${selected[1]}`}
+                className={`flex w-full items-center gap-3 rounded-xl border bg-[#FFF8F5] px-4 py-3 text-sm font-medium text-[#3D5161] shadow-sm transition hover:border-[#FF7F5C] focus-visible:ring-4 focus-visible:ring-[#FF7F5C]/40 ${open ? 'border-[#FF7F5C]' : 'border-[#F4DBD4]'}`}
+            >
+                <i className={`fa-solid ${icon} text-[#FF7F5C]`}></i>
+                <span className="flex-1 text-left">{selected[1]}</span>
+                <i className={`fa-solid fa-chevron-down text-xs transition-transform ${open ? 'rotate-180' : ''}`}></i>
+            </button>
+
+            {open && (
+                <>
+                    {/* Click outside to close */}
+                    <div className="fixed inset-0 z-20" onClick={() => setOpen(false)}></div>
+                    <ul className="absolute left-0 z-30 mt-2 w-full rounded-xl border border-[#F4DBD4] bg-white p-1 shadow-xl">
+                        {options.map(([v, text]) => (
+                            <li key={v}>
+                                <button
+                                    type="button"
+                                    onClick={() => { onChange(v); setOpen(false); }}
+                                    aria-pressed={v === value}
+                                    className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm ${v === value ? 'bg-[#FF7F5C] font-semibold text-white' : 'text-[#3D5161] hover:bg-[#F4DBD4]'}`}
+                                >
+                                    {text}
+                                    {v === value && <i className="fa-solid fa-check"></i>}
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                </>
+            )}
+        </div>
+    );
+}
+
 export default function Nozzle({ data, setData }) {
+    const [filter, setFilter] = useState("all");
+    const [dispenserFilter, setDispenserFilter] = useState("all");
     const navigate = useNavigate();
 
     const handleDelete = (index) => {
-        const newData = data.filter((_, i) => i !== index);
-        setData(newData); 
+        setData(data.filter((_, i) => i !== index));
     };
 
     const handleEdit = (index) => {
-        const stationToEdit = data[index];
-        navigate('/NewNozzle', { state: { station: stationToEdit, index } });
+        navigate('/NewNozzle', { state: { station: data[index], index } });
     };
 
-    const [stationFilter, setStationFilter] = useState("Station Filter");
-    const [dispenserFilter, setDispenserFilter] = useState("Dispenser Filter");
+    // Keep each item's index in the original array, so edit/delete stay correct when filtered
+    const filteredData = data
+        .map((item, index) => ({ item, index }))
+        .filter(({ item }) =>
+            (filter === "all" || item.station === filter) &&
+            (dispenserFilter === "all" || item.dispenser === dispenserFilter)
+        );
 
-    const handleStationChange = (event) => {
-        setStationFilter(event.target.value);
-    };
+    const renderActions = (item, index) => (
+        <div className="flex shrink-0 justify-end gap-2 md:gap-4">
+            <button type="button" onClick={() => handleEdit(index)} aria-label={`Edit ${item.name}`}>
+                <i className="fa-regular fa-pen-to-square text-sm p-3 md:p-2 text-[#2C3E50] bg-[#3D516133] rounded-md"></i>
+            </button>
+            <button type="button" onClick={() => handleDelete(index)} aria-label={`Delete ${item.name}`}>
+                <i className="fa-regular fa-trash-can text-sm p-3 md:p-2 text-[#FF7F5C] bg-[#FF7F5C33] rounded-md"></i>
+            </button>
+        </div>
+    );
 
-    const handleDispenserChange = (event) => {
-        setDispenserFilter(event.target.value);
-    };
-
-    // Filter data based on selected filters
-    const filteredData = data.filter(item => {
-        const stationMatch = stationFilter === "Station Filter" || item.station === stationFilter;
-        const dispenserMatch = dispenserFilter === "Dispenser Filter" || item.dispenser === dispenserFilter;
-        return stationMatch && dispenserMatch;
-    });
+    const dot = <span className="shrink-0 p-1 mr-2 rounded-full bg-[#FF7F5C]"></span>;
 
     return (
         <>
             <NavBar />
             <SideBar />
-            <div className='h-full pt-[10%] w-[95%] absolute right-0 bottom-0 justify-center items-start flex bg-[#F9F5F3]'>
-                <div className='flex flex-col w-[80%] min-h-full justify-start items-end'>
-                    <div className='flex justify-end items-center mb-6 gap-10'>
-                        <select 
-                            id="station-filter" 
-                            className="cursor-pointer drop-shadow-xl bg-[#FFFFFF] border border-[#00000029] text-[#3D5161] text-sm rounded-lg focus:ring-[#00000029] focus:border-[#00000029] font-medium w-full py-2 px-7"
-                            value={stationFilter}
-                            onChange={handleStationChange}
-                        >
-                            <option value="Station Filter" disabled>Station Filter</option>
-                            <option value="US">United States</option>
-                            <option value="CA">Canada</option>
-                            <option value="FR">France</option>
-                            <option value="DE">Germany</option>
-                        </select>
-                        <select 
-                            id="dispenser-filter" 
-                            className="cursor-pointer drop-shadow-xl bg-[#FFFFFF] border border-[#00000029] text-[#3D5161] text-sm rounded-lg focus:ring-[#00000029] focus:border-[#00000029] font-medium w-full py-2 px-7"
+            <div className="absolute inset-0 overflow-auto bg-gradient-to-br from-[#FFF8F5] via-[#F9F5F3] to-[#F4DBD4] pl-3 pr-3 pt-20 pb-6 sm:pl-6 sm:pr-6 md:pl-[88px] sm:pt-24 lg:pl-28 lg:pr-8 lg:pt-28 2xl:pt-32">
+                <div className="mx-auto flex w-full max-w-7xl flex-col 2xl:max-w-screen-2xl">
+
+                    {/* Filter */}
+                    <div className="mb-4 flex w-full flex-col gap-4 rounded-2xl border-t-4 border-[#FF7F5C] bg-white p-4 shadow-lg sm:mb-6 sm:flex-row sm:flex-wrap sm:items-end">
+                        <h2 className="mr-auto self-start text-base font-semibold text-[#2C3E50] sm:self-center">
+                            <i className="fa-solid fa-filter mr-2 text-[#FF7F5C]"></i>Filters
+                        </h2>
+                        <Dropdown
+                            label="Station"
+                            icon="fa-car-tunnel"
+                            value={filter}
+                            onChange={setFilter}
+                            options={[
+                                ['all', 'All stations'],
+                                ['US', 'United States'],
+                                ['CA', 'Canada'],
+                                ['FR', 'France'],
+                                ['DE', 'Germany'],
+                            ]}
+                        />
+                        <Dropdown
+                            label="Dispenser"
+                            icon="fa-gas-pump"
                             value={dispenserFilter}
-                            onChange={handleDispenserChange}
+                            onChange={setDispenserFilter}
+                            options={[
+                                ['all', 'All dispensers'],
+                                ['D1', 'Dispenser 1'],
+                                ['D2', 'Dispenser 2'],
+                                ['D3', 'Dispenser 3'],
+                            ]}
+                        />
+                        <button
+                            type="button"
+                            onClick={() => { setFilter("all"); setDispenserFilter("all"); }}
+                            disabled={!(filter !== "all" || dispenserFilter !== "all")}
+                            className="rounded-xl px-4 py-3 text-sm font-medium text-[#2C3E50] bg-[#F4DBD4] transition hover:bg-[#FF7F5C] disabled:opacity-40 disabled:hover:bg-[#F4DBD4]"
                         >
-                            <option value="Dispenser Filter" disabled>Dispenser Filter</option>
-                            <option value="D1">Dispenser 1</option>
-                            <option value="D2">Dispenser 2</option>
-                            <option value="D3">Dispenser 3</option>
-                            {/* Add more dispenser options as needed */}
-                        </select>
+                            <i className="fa-solid fa-rotate-left mr-2"></i>Reset
+                        </button>
                     </div>
-                    <div className="relative shadow-md sm:rounded-lg w-full overflow-auto max-h-96 scrollbar-thin scrollbar-thumb-gray-500 scrollbar-track-gray-200">
-                        <table className="w-full text-sm text-left rtl:text-right bg-[#FFFFFF]">
-                            <thead className="text-xs text-[#707070] border-b border-[#B2BEC3]">
-                                <tr>
-                                    <th scope="col" className="px-6 py-3">Nozzle Name</th>
-                                    <th scope="col" className="px-6 py-3">Channel ID</th>
-                                    <th scope="col" className="px-6 py-3">Station</th>
-                                    <th scope="col" className="px-6 py-3">Dispenser</th>
-                                    <th scope="col" className="px-6 py-3"></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {filteredData.length === 0 ? (
-                                    <tr>
-                                        <td colSpan="5" className="px-6 py-4 text-center text-gray-500">There is no info</td>
-                                    </tr>
-                                ) : (
-                                    filteredData.map((item, index) => (
-                                        <tr key={index} className="border-b text-[#707070]">
-                                            <td className="px-6 py-4 font-medium">{item.name}</td>
-                                            <td className="px-6 py-4">{item.id}</td>
-                                            <td className="px-6 py-4">{item.station}</td>
-                                            <td className="px-6 py-4">{item.dispenser}</td>
-                                            <td className='flex justify-end items-center px-6 py-4'>
-                                                <button onClick={() => handleEdit(index)}>
-                                                    <i className="fa-regular fa-pen-to-square text-sm p-2 mr-6 text-[#2C3E50] bg-[#3D516133] rounded-md"></i>
-                                                </button>
-                                                <button onClick={() => handleDelete(index)}>
-                                                    <i className="fa-regular fa-trash-can text-sm p-2 text-[#FF7F5C] bg-[#FF7F5C33] rounded-md"></i>
-                                                </button>
-                                            </td>
+
+                    {filteredData.length === 0 ? (
+                        <div className="rounded-lg bg-white px-6 py-4 text-center text-sm text-gray-500 shadow-md">
+                            There is no info
+                        </div>
+                    ) : (
+                        <>
+                            {/* Phones: cards */}
+                            <ul className="space-y-3 md:hidden">
+                                {filteredData.map(({ item, index }) => (
+                                    <li key={index} className="flex items-center justify-between gap-3 rounded-xl border-l-4 border-[#FF7F5C] bg-white p-4 text-sm text-[#3D5161] shadow-md">
+                                        <div className="min-w-0">
+                                            <div className="flex items-center">
+                                                {dot}
+                                                <span className="font-medium break-words min-w-0">{item.name}</span>
+                                            </div>
+                                            <p className="mt-1 break-words">Channel ID: {item.id}</p>
+                                            <p className="break-words">Station: {item.station}</p>
+                                            <p className="break-words">Dispenser: {item.dispenser}</p>
+                                        </div>
+                                        {renderActions(item, index)}
+                                    </li>
+                                ))}
+                            </ul>
+
+                            {/* Tablets and up: table */}
+                            <div className="hidden md:block max-h-[60vh] overflow-auto rounded-xl shadow-lg scrollbar-thin scrollbar-thumb-gray-500 scrollbar-track-gray-200">
+                                <table className="w-full bg-white text-left text-sm">
+                                    <thead className="sticky top-0 bg-[#2C3E50] text-xs text-white">
+                                        <tr>
+                                            <th className="px-4 py-3 lg:px-6">Nozzle Name</th>
+                                            <th className="px-4 py-3 lg:px-6">Channel ID</th>
+                                            <th className="px-4 py-3 lg:px-6">Station</th>
+                                            <th className="px-4 py-3 lg:px-6">Dispenser</th>
+                                            <th className="px-4 py-3 lg:px-6"><span className="sr-only">Actions</span></th>
                                         </tr>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                    <div className='flex-col-reverse flex mt-6'>
-                        <Link to={'/NewNozzle'} className="text-white bg-[#FF7F5C] hover:bg-[#f56b44] focus:ring-4 focus:ring-[#FF7F5C] font-medium rounded-lg text-sm px-5 py-2.5 me-2 mb-2 focus:outline-none">
+                                    </thead>
+                                    <tbody>
+                                        {filteredData.map(({ item, index }) => (
+                                            <tr key={index} className="border-b border-[#F4DBD4] text-[#3D5161] even:bg-[#FFF8F5] hover:bg-[#FDEBE5] transition-colors">
+                                                <td className="px-4 py-4 lg:px-6">
+                                                    <div className="flex items-center">
+                                                        {dot}
+                                                        <span className="font-medium">{item.name}</span>
+                                                    </div>
+                                                </td>
+                                                <td className="px-4 py-4 lg:px-6">{item.id}</td>
+                                                <td className="px-4 py-4 lg:px-6">{item.station}</td>
+                                                <td className="px-4 py-4 lg:px-6">{item.dispenser}</td>
+                                                <td className="px-4 py-4 lg:px-6">{renderActions(item, index)}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </>
+                    )}
+
+                    {/* Add New */}
+                    <div className="mt-4 flex w-full justify-end sm:mt-6">
+                        <Link
+                            to="/NewNozzle"
+                            className="w-full sm:w-auto text-center drop-shadow-xl text-white bg-[#FF7F5C] hover:bg-[#f56b44] focus:ring-4 focus:ring-[#FF7F5C] font-medium rounded-lg text-sm px-5 py-3 sm:py-2.5 focus:outline-none"
+                        >
                             <i className="fa-solid fa-plus mr-2"></i>
                             ADD NEW
                         </Link>
                     </div>
+
                 </div>
             </div>
         </>
     );
 }
+
+

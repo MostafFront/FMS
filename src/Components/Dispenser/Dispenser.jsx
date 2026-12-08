@@ -3,96 +3,188 @@ import NavBar from '../NavBar/NavBar';
 import SideBar from '../SideBar/SideBar';
 import { Link, useNavigate } from 'react-router-dom';
 
+function Dropdown({ label, icon, value, onChange, options }) {
+    const [open, setOpen] = useState(false);
+    const selected = options.find(([v]) => v === value) || options[0];
+
+    return (
+        <div className="relative w-full sm:w-56" onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
+            <span className="mb-1 block text-xs font-medium text-[#3D5161]">{label}</span>
+            <button
+                type="button"
+                onClick={() => setOpen(!open)}
+                aria-expanded={open}
+                aria-label={`${label}: ${selected[1]}`}
+                className={`flex w-full items-center gap-3 rounded-xl border bg-[#FFF8F5] px-4 py-3 text-sm font-medium text-[#3D5161] shadow-sm transition hover:border-[#FF7F5C] focus-visible:ring-4 focus-visible:ring-[#FF7F5C]/40 ${open ? 'border-[#FF7F5C]' : 'border-[#F4DBD4]'}`}
+            >
+                <i className={`fa-solid ${icon} text-[#FF7F5C]`}></i>
+                <span className="flex-1 text-left">{selected[1]}</span>
+                <i className={`fa-solid fa-chevron-down text-xs transition-transform ${open ? 'rotate-180' : ''}`}></i>
+            </button>
+
+            {open && (
+                <>
+                    {/* Click outside to close */}
+                    <div className="fixed inset-0 z-20" onClick={() => setOpen(false)}></div>
+                    <ul className="absolute left-0 z-30 mt-2 w-full rounded-xl border border-[#F4DBD4] bg-white p-1 shadow-xl">
+                        {options.map(([v, text]) => (
+                            <li key={v}>
+                                <button
+                                    type="button"
+                                    onClick={() => { onChange(v); setOpen(false); }}
+                                    aria-pressed={v === value}
+                                    className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm ${v === value ? 'bg-[#FF7F5C] font-semibold text-white' : 'text-[#3D5161] hover:bg-[#F4DBD4]'}`}
+                                >
+                                    {text}
+                                    {v === value && <i className="fa-solid fa-check"></i>}
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                </>
+            )}
+        </div>
+    );
+}
 export default function Dispenser({ data, setData }) {
-    const [filter, setFilter] = useState("Station Filter");
+    const [filter, setFilter] = useState("all");
     const navigate = useNavigate();
 
     const handleDelete = (index) => {
-        const newData = data.filter((_, i) => i !== index);
-        setData(newData);
+        setData(data.filter((_, i) => i !== index));
     };
 
     const handleEdit = (index) => {
-        const stationToEdit = data[index];
-        navigate('/NewDispenser', { state: { station: stationToEdit, index } });
+        navigate('/NewDispenser', { state: { station: data[index], index } });
     };
 
-    const handleFilterChange = (event) => {
-        setFilter(event.target.value);
-    };
+    // Keep each item's index in the original array, so edit/delete stay correct when filtered
+    const filteredData = data
+        .map((item, index) => ({ item, index }))
+        .filter(({ item }) => filter === "all" || item.station === filter);
 
-    const filteredData = filter === "Station Filter" ? data : data.filter(item => item.station === filter);
+    const renderActions = (item, index) => (
+        <div className="flex shrink-0 justify-end gap-2 md:gap-4">
+            <button type="button" onClick={() => handleEdit(index)} aria-label={`Edit ${item.name}`}>
+                <i className="fa-regular fa-pen-to-square text-sm p-3 md:p-2 text-[#2C3E50] bg-[#3D516133] rounded-md"></i>
+            </button>
+            <button type="button" onClick={() => handleDelete(index)} aria-label={`Delete ${item.name}`}>
+                <i className="fa-regular fa-trash-can text-sm p-3 md:p-2 text-[#FF7F5C] bg-[#FF7F5C33] rounded-md"></i>
+            </button>
+        </div>
+    );
+
+    const dot = <span className="shrink-0 p-1 mr-2 rounded-full bg-[#FF7F5C]"></span>;
 
     return (
         <>
             <NavBar />
             <SideBar />
-            <div className='h-full pt-[10%] w-[95%] absolute right-0 bottom-0 justify-center items-start flex bg-[#F9F5F3]'>
-                <div className='flex flex-col w-[80%] min-h-full justify-start items-end'>
-                    <div className='flex-col-reverse flex mb-6'>
-                        <select 
-                            id="station-filter" 
-                            className="cursor-pointer drop-shadow-xl bg-[#FFFFFF] border border-[#00000029] text-[#3D5161] text-sm rounded-lg focus:ring-[#00000029] focus:border-[#00000029] font-medium w-full py-2 px-7"
+            <div className="absolute inset-0 overflow-auto bg-[#F9F5F3] pl-3 pr-3 pt-20 pb-6 sm:pl-6 sm:pr-6 md:pl-[88px] sm:pt-24 lg:pl-28 lg:pr-8 lg:pt-28 2xl:pt-32">
+                <div className="mx-auto flex w-full max-w-7xl flex-col 2xl:max-w-screen-2xl">
+
+                    {/* Filter */}
+                    <div className="mb-4 flex w-full flex-col gap-4 rounded-2xl border-t-4 border-[#FF7F5C] bg-white p-4 shadow-lg sm:mb-6 sm:flex-row sm:flex-wrap sm:items-end">
+                        <h2 className="mr-auto self-start text-base font-semibold text-[#2C3E50] sm:self-center">
+                            <i className="fa-solid fa-filter mr-2 text-[#FF7F5C]"></i>Filters
+                        </h2>
+                        <Dropdown
+                            label="Station"
+                            icon="fa-car-tunnel"
                             value={filter}
-                            onChange={handleFilterChange}
+                            onChange={setFilter}
+                            options={[
+                                ['all', 'All stations'],
+                                ['US', 'United States'],
+                                ['CA', 'Canada'],
+                                ['FR', 'France'],
+                                ['DE', 'Germany'],
+                            ]}
+                        />
+                        <button
+                            type="button"
+                            onClick={() => { setFilter("all");  }}
+                            disabled={!(filter !== "all")}
+                            className="rounded-xl px-4 py-3 text-sm font-medium text-[#2C3E50] bg-[#F4DBD4] transition hover:bg-[#FF7F5C] disabled:opacity-40 disabled:hover:bg-[#F4DBD4]"
                         >
-                            <option value="Station Filter">Station Filter</option>
-                            <option value="US">United States</option>
-                            <option value="CA">Canada</option>
-                            <option value="FR">France</option>
-                            <option value="DE">Germany</option>
-                        </select>
+                            <i className="fa-solid fa-rotate-left mr-2"></i>Reset
+                        </button>
                     </div>
-                    <div className="relative shadow-md sm:rounded-lg w-full overflow-auto max-h-96 scrollbar-thin scrollbar-thumb-gray-500 scrollbar-track-gray-200">
-                        <table className="w-full text-sm text-left rtl:text-right bg-[#FFFFFF]">
-                            <thead className="text-xs text-[#707070] border-b border-[#B2BEC3]">
-                                <tr>
-                                    <th scope="col" className="px-6 py-3">Dispenser Name</th>
-                                    <th scope="col" className="px-6 py-3">Channel ID</th>
-                                    <th scope="col" className="px-6 py-3">Station</th>
-                                    <th scope="col" className="px-6 py-3">Line</th>
-                                    <th scope="col" className="px-6 py-3">Order</th>
-                                    <th scope="col" className="px-6 py-3">Position</th>
-                                    <th scope="col" className="px-6 py-3"></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {filteredData.length === 0 ? (
-                                    <tr>
-                                        <td colSpan="7" className="px-6 py-4 text-center text-gray-500">There is no info</td>
-                                    </tr>
-                                ) : (
-                                    filteredData.map((item, index) => (
-                                        <tr key={index} className="border-b text-[#707070]">
-                                            <td className="flex justify-start items-center px-6 py-4">
-                                                <span className='p-1 mr-2 rounded-full bg-[#FF7F5C]'></span>
-                                                <span className='font-medium'>{item.name}</span>
-                                            </td>
-                                            <td className="px-6 py-4">{item.id}</td>
-                                            <td className="px-6 py-4">{item.station}</td>
-                                            <td className="px-6 py-4 truncate">{item.line}</td>
-                                            <td className="px-6 py-4 truncate">{item.order}</td>
-                                            <td className="px-6 py-4 truncate">{item.position}</td>
-                                            <td className='flex justify-end items-center px-6 py-4'>
-                                                <button onClick={() => handleEdit(index)}>
-                                                    <i className="fa-regular fa-pen-to-square text-sm p-2 mr-4 text-[#2C3E50] bg-[#3D516133] rounded-md cursor-pointer"></i>
-                                                </button>
-                                                <button onClick={() => handleDelete(index)}>
-                                                    <i className="fa-regular fa-trash-can text-sm p-2 text-[#FF7F5C] bg-[#FF7F5C33] rounded-md cursor-pointer"></i>
-                                                </button>
-                                            </td>
+
+                    {filteredData.length === 0 ? (
+                        <div className="rounded-lg bg-white px-6 py-4 text-center text-sm text-gray-500 shadow-md">
+                            There is no info
+                        </div>
+                    ) : (
+                        <>
+                            {/* Phones: cards */}
+                            <ul className="space-y-3 md:hidden">
+                                {filteredData.map(({ item, index }) => (
+                                    <li key={index} className="flex items-center justify-between gap-3 rounded-lg bg-white p-4 text-sm text-[#707070] shadow-md">
+                                        <div className="min-w-0">
+                                            <div className="flex items-center">
+                                                {dot}
+                                                <span className="font-medium break-words min-w-0">{item.name}</span>
+                                            </div>
+                                            <p className="mt-1 break-words">Channel ID: {item.id}</p>
+                                            <p className="break-words">Station: {item.station}</p>
+                                            <p className="break-words">Line: {item.line}</p>
+                                            <p className="break-words">Order: {item.order}</p>
+                                            <p className="break-words">Position: {item.position}</p>
+                                        </div>
+                                        {renderActions(item, index)}
+                                    </li>
+                                ))}
+                            </ul>
+
+                            {/* Tablets and up: table */}
+                            <div className="hidden md:block max-h-[60vh] overflow-auto rounded-lg shadow-md scrollbar-thin scrollbar-thumb-gray-500 scrollbar-track-gray-200">
+                                <table className="w-full bg-white text-left text-sm">
+                                    <thead className="sticky top-0 bg-white text-xs text-[#707070] border-b border-[#B2BEC3]">
+                                        <tr>
+                                            <th className="px-3 py-3 lg:px-6">Dispenser Name</th>
+                                            <th className="px-3 py-3 lg:px-6">Channel ID</th>
+                                            <th className="px-3 py-3 lg:px-6">Station</th>
+                                            <th className="px-3 py-3 lg:px-6">Line</th>
+                                            <th className="px-3 py-3 lg:px-6">Order</th>
+                                            <th className="px-3 py-3 lg:px-6">Position</th>
+                                            <th className="px-3 py-3 lg:px-6"><span className="sr-only">Actions</span></th>
                                         </tr>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                    <div className='flex-col-reverse flex mt-6'>
-                        <Link to={'/NewDispenser'} className="drop-shadow-xl text-white bg-[#FF7F5C] hover:bg-[#f56b44] focus:ring-4 focus:ring-[#FF7F5C] font-medium rounded-lg text-sm px-5 py-2.5 me-2 mb-2 focus:outline-none">
+                                    </thead>
+                                    <tbody>
+                                        {filteredData.map(({ item, index }) => (
+                                            <tr key={index} className="border-b text-[#707070]">
+                                                <td className="px-3 py-4 lg:px-6">
+                                                    <div className="flex items-center">
+                                                        {dot}
+                                                        <span className="font-medium">{item.name}</span>
+                                                    </div>
+                                                </td>
+                                                <td className="px-3 py-4 lg:px-6">{item.id}</td>
+                                                <td className="px-3 py-4 lg:px-6">{item.station}</td>
+                                                <td className="px-3 py-4 lg:px-6">{item.line}</td>
+                                                <td className="px-3 py-4 lg:px-6">{item.order}</td>
+                                                <td className="px-3 py-4 lg:px-6">{item.position}</td>
+                                                <td className="px-3 py-4 lg:px-6">{renderActions(item, index)}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </>
+                    )}
+
+                    {/* Add New */}
+                    <div className="mt-4 flex w-full justify-end sm:mt-6">
+                        <Link
+                            to="/NewDispenser"
+                            className="w-full sm:w-auto text-center drop-shadow-xl text-white bg-[#FF7F5C] hover:bg-[#f56b44] focus:ring-4 focus:ring-[#FF7F5C] font-medium rounded-lg text-sm px-5 py-3 sm:py-2.5 focus:outline-none"
+                        >
                             <i className="fa-solid fa-plus mr-2"></i>
                             ADD NEW
                         </Link>
                     </div>
+
                 </div>
             </div>
         </>
