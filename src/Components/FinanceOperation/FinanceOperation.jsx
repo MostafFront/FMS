@@ -20,28 +20,28 @@ export default function FinanceOperation() {
     return (
         <>
             <SideBar />
-            <div className='absolute top-0 right-0 xl:h-auto 2xl:h-full w-[95%] bg-[#F9F5F3] flex flex-col'>
-                <div className='flex justify-between items-center bg-[#FFFFFF] mb-2 h-auto'>
-                    <div className='flex gap-3 text-[#3D5161] py-3 px-5'>
-                        <i className="fa-solid fa-car-tunnel text-3xl"></i>
-                        <p className='font-medium text-xl'>Station Name Compressor</p>
+            <div className='absolute inset-y-0 right-0 left-0 md:left-16 lg:left-20 overflow-y-auto bg-gradient-to-br from-[#FFF8F5] via-[#F9F5F3] to-[#F4DBD4] flex flex-col'>
+                <div className='flex justify-between items-center gap-3 bg-[#FFFFFF] mb-2 h-auto border-b-2 border-[#FF7F5C] shadow-md'>
+                    <div className='flex items-center gap-3 min-w-0 text-[#3D5161] py-3 pl-16 pr-2 md:pl-5 sm:pr-5'>
+                        <i className="fa-solid fa-car-tunnel text-2xl sm:text-3xl text-[#FF7F5C] shrink-0"></i>
+                        <p className='font-semibold text-base sm:text-xl text-[#2C3E50] truncate'>Station Name Compressor</p>
                     </div>
-                    <Link to={'/DashboardGraph'} className='rounded-l-lg text-xl bg-[#FF7F5C] text-[#FFFFFF] flex items-center justify-center gap-5 w-[10%] py-3 px-10'>
+                    <Link to={'/DashboardGraph'} className='shrink-0 rounded-l-xl text-base sm:text-xl bg-[#FF7F5C] hover:bg-[#f56b44] transition text-[#FFFFFF] flex items-center justify-center gap-2 sm:gap-5 py-3 px-4 sm:px-8 lg:px-10'>
                         Back
                         <i className="fa-solid fa-chevron-right"></i>
                     </Link>
                 </div>
                 <DashboardGraphBar selectedPeriod={selectedPeriod} onPeriodChange={handlePeriodChange} />
-                <div className='flex justify-between items-center bg-[#FFFFFF] my-2 h-auto'>
+                <div className='flex justify-between items-center bg-[#FFFFFF] my-2 h-auto shadow-md'>
                     <button 
                         onClick={() => handleTabToggle('Finance')}
-                        className={`text-2xl text-[#3D5161] flex items-center justify-center pl-10 w-[45%] p-2 ${activeTab === 'Finance' ? 'border-b-4 border-[#FF7F5C]' : ''}`}
+                        className={`text-lg sm:text-2xl flex items-center justify-center flex-1 p-3 transition ${activeTab === 'Finance' ? 'border-b-4 border-[#FF7F5C] font-semibold text-[#2C3E50]' : 'text-[#3D5161] hover:bg-[#FFF8F5]'}`}
                     >
                         Finance
                     </button>
                     <button 
                         onClick={() => handleTabToggle('Operation')}
-                        className={`text-2xl text-[#3D5161] flex items-center justify-center w-[45%] p-2 ${activeTab === 'Operation' ? 'border-b-4 border-[#FF7F5C]' : ''}`}
+                        className={`text-lg sm:text-2xl flex items-center justify-center flex-1 p-3 transition ${activeTab === 'Operation' ? 'border-b-4 border-[#FF7F5C] font-semibold text-[#2C3E50]' : 'text-[#3D5161] hover:bg-[#FFF8F5]'}`}
                     >
                         Operation
                     </button>
